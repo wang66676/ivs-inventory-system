@@ -316,7 +316,9 @@ class LeaseIntegrationTest {
     @Test
     void 租赁资产按月折旧并支持续租追加月租计划() {
         AssetFixture fixture = inStockAsset("RENEW", false);
-        LocalDate start = LocalDate.of(2025, 12, 1);
+        // 折旧按当前日期计算累计月数，使用相对开始日期避免测试随系统日期推移而失效。
+        LocalDate start = LocalDate.now().minusMonths(11).withDayOfMonth(1);
+        LocalDate renewedEnd = start.plusMonths(18);
         LeaseApi.LeaseContractView contract = createContract(fixture, start, start.plusMonths(6),
                 new BigDecimal("12000.00"), LeaseOwnershipAtEnd.RETURN);
 
@@ -329,9 +331,9 @@ class LeaseIntegrationTest {
 
         LeaseApi.LeaseContractView renewed = post(
                 "/api/ivs/lease-contracts/" + contract.id() + "/renew", Map.of(
-                        "newEndDate", "2027-06-01", "newMonthlyFee", 15000,
+                        "newEndDate", renewedEnd.toString(), "newMonthlyFee", 15000,
                         "reason", "客户续租一年"), LeaseApi.LeaseContractView.class);
-        assertThat(renewed.endDate()).isEqualTo(LocalDate.of(2027, 6, 1));
+        assertThat(renewed.endDate()).isEqualTo(renewedEnd);
         assertThat(renewed.monthlyFee()).isEqualByComparingTo("15000.00");
         assertThat(renewed.schedules()).hasSize(18);
         assertThat(renewed.schedules().get(renewed.schedules().size() - 1).amount())
@@ -339,7 +341,7 @@ class LeaseIntegrationTest {
         assertThat(renewed.changes()).hasSize(1);
         assertThat(renewed.changes().get(0).type()).isEqualTo("RENEW");
         assertThat(renewed.changes().get(0).oldEndDate()).isEqualTo(start.plusMonths(6));
-        assertThat(renewed.changes().get(0).newEndDate()).isEqualTo(LocalDate.of(2027, 6, 1));
+        assertThat(renewed.changes().get(0).newEndDate()).isEqualTo(renewedEnd);
         assertThat(renewed.accumulatedDepreciation()).isEqualByComparingTo("55000.00");
         assertThat(renewed.netValue()).isEqualByComparingTo("245000.00");
 

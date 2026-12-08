@@ -303,6 +303,11 @@ test('整车收货支持VIN搜索且电池库存模块可隐藏', async ({ page 
   await login(page)
   await page.goto('/procurement/receipts')
   await expect(page.getByPlaceholder('搜索 VIN/SN', { exact: true })).toBeVisible()
+  await page.goto('/procurement/battery-receipts')
+  const batteryHeaders = page.locator('.ant-table-thead')
+  for (const title of ['电池箱制造商', '电池包制造商', '电池能量', '电池 SN', '采购单价', '收货仓库', 'B-BOX', '状态']) {
+    await expect(batteryHeaders.getByText(title, { exact: true })).toBeVisible()
+  }
 
   await page.getByRole('button', { name: /系统管理员/ }).click()
   await page.getByText('模块显示设置', { exact: true }).click()
@@ -351,10 +356,12 @@ test('全站表格分页支持10条20条50条选择', async ({ page }) => {
 test('政策红字发票按 VIN/SN 冲减应付入口可用', async ({ page }) => {
   await login(page)
   await page.goto('/procurement/red-invoices')
+  await expect(page.getByPlaceholder('搜索 VIN/SN', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: /^登\s*记\s*返\s*利\s*红\s*字$/ }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText('VIN/SN（按对应 VIN 冲减采购应付）', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('关联申报单', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('VIN/SN（输入部分号码匹配已确认申报）', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('红字金额（手工输入）', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('关联申报单（按 VIN/SN 自动关联）', { exact: true })).toBeVisible()
   await page.goto('/procurement/offsets')
   await expect(page.getByText('政策红字返利合计', { exact: true })).toBeVisible()
   await expect(page.getByText('政策返利红字发票', { exact: true })).toBeVisible()

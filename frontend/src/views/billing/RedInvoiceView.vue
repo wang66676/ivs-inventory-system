@@ -2,14 +2,15 @@
   <div>
     <a-card :bordered="false">
       <a-alert type="warning" show-icon style="margin-bottom:12px"
-               message="政策红字发票登记后先自动冲减对应厂家的应付账款；没有可冲减余额的剩余部分才进入返利资金池。关联申报单时，红字金额必须等于厂家确认额。" />
+               message="输入部分 VIN/SN 后自动匹配申报单、厂家和原蓝票；红字金额手工填写且必须等于申报单厂家确认额。登记后优先按 VIN/SN 冲减对应整车供应商应付，无法冲减的剩余金额才进入返利资金池。" />
       <a-space wrap style="margin-bottom:12px">
         <a-button v-if="canWrite" type="primary" @click="openCreate">登记返利红字</a-button>
         <a-button @click="reload">刷新</a-button>
         <a-select v-model:value="supplierId" :options="supplierOptions" allow-clear show-search
-                  placeholder="按厂家筛选" style="width:240px" @change="reload" />
+                  placeholder="按厂家筛选" style="width:240px" />
+        <a-input v-model:value="filterVin" allow-clear placeholder="搜索 VIN/SN" style="width:220px" />
       </a-space>
-      <a-table :data-source="rows" :columns="columns" row-key="id" size="middle"
+      <a-table :data-source="filteredRows" :columns="columns" row-key="id" size="middle"
                :pagination="{ pageSize: 15 }" :scroll="{ x: 1800 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'supplier'">{{ supplierName(record.supplierId) }}</template>
@@ -51,33 +52,43 @@
                  show-icon :message="pdfExtraction.warning" />
         <a-row :gutter="16">
           <a-col :span="12">
-            <a-form-item label="关联申报单">
+            <a-form-item label="关联申报单（按 VIN/SN 自动关联）">
               <a-select v-model:value="form.claimId" :options="claimOptions" allow-clear show-search
-                        placeholder="可选：选择后自动带出确认额" @change="onClaimChange" />
+                        placeholder="输入 VIN/SN 后自动关联，也可手工选择"
+                        :disabled="!!form.serialNos?.length" @change="onClaimChange" />
             </a-form-item>
           </a-col>
           <a-col :span="24">
-            <a-form-item label="VIN/SN（按对应 VIN 冲减采购应付）" required>
-              <a-select v-model:value="form.serialNos" mode="tags" :options="claimSerialOptions"
-                        :disabled="!!form.claimId" show-search placeholder="选择申报单或手工输入 VIN/SN" />
+            <a-form-item label="VIN/SN（输入部分号码匹配已确认申报）" required>
+              <a-select v-model:value="form.serialNos" mode="multiple" :options="vinMatchOptions"
+                        :filter-option="false" show-search
+                        placeholder="输入部分 VIN/SN 搜索并自动关联申报单、厂家和原蓝票"
+                        :not-found-content="vinSearchKeyword ? '未找到匹配的已确认 VIN/SN' : '请输入部分 VIN/SN'"
+                        @search="onVinSearch" @select="onVinSelect" />
+            </a-form-item>
+            <a-col :span="24" v-if="form.claimId">
+              <a-alert type="success" show-icon style="margin-bottom:12px"
+                       :message="autoLinkMessage" />
+            </a-col>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item label="OEM 厂家（自动关联）" required>
+              <a-select v-model:value="form.supplierId" :options="supplierOptions" show-search
+                        :disabled="!!form.claimId" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item label="OEM 厂家" required>
-              <a-select v-model:value="form.supplierId" :options="supplierOptions" show-search />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="红字金额" required>
-              <MoneyInput v-model:value="form.amount" :min="0.01" :precision="2" style="width:100%" />
+            <a-form-item label="红字金额（手工输入）" required>
+              <MoneyInput v-model:value="form.amount" :min="0.01" :precision="2"
+                          placeholder="请输入红字金额" style="width:100%" />
             </a-form-item>
           </a-col>
           <a-col :span="12">
             <a-form-item label="税率"><a-input-number v-model:value="form.taxRate" :min="0" :max="1" :step="0.01" :precision="4" style="width:100%" /></a-form-item>
           </a-col>
           <a-col :span="12"><a-form-item label="开票日期" required><a-date-picker v-model:value="form.issuedAt" format="YYYY-MM-DD" placeholder="选择年月日" style="width:100%" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="原蓝票号"><a-input v-model:value="form.originalInvoiceNo" /></a-form-item></a-col>
-          <a-col :span="12"><a-form-item label="厂家外部票号"><a-input v-model:value="form.externalInvoiceNo" /></a-form-item></a-col>
+          <a-col :span="12"><a-form-item label="原蓝票号（自动带出）"><a-input v-model:value="form.originalInvoiceNo" placeholder="匹配 VIN/SN 后自动带出，可修改" /></a-form-item></a-col>
+          <a-col :span="12"><a-form-item label="厂家外部票号（自动带出）"><a-input v-model:value="form.externalInvoiceNo" placeholder="匹配 VIN/SN 后自动带出，可修改" /></a-form-item></a-col>
           <a-col :span="24"><a-form-item label="备注"><a-textarea v-model:value="form.remark" :rows="2" /></a-form-item></a-col>
         </a-row>
       </a-form>
@@ -100,7 +111,10 @@ import type { Supplier } from '../../types/masterdata'
 const auth = useAuthStore()
 const canWrite = auth.can('IVS_INVOICE_REDFLUSH')
 const rows = ref<PurchaseRedInvoice[]>([])
+const allInvoices = ref<PurchaseRedInvoice[]>([])
 const claims = ref<OemClaim[]>([])
+const filterVin = ref('')
+const vinSearchKeyword = ref('')
 const supplierId = ref<string | undefined>()
 const supplierOptions = ref<{ label: string; value: string }[]>([])
 const supplierNames = ref<Record<string, string>>({})
@@ -115,18 +129,57 @@ const claimOptions = computed(() => claims.value.filter((claim) => ["CONFIRMED",
   label: `${claim.claimNo} · ${claim.supplierName || ''} · ${money(claim.confirmedAmount)}`,
   value: claim.id,
 })))
-const claimSerialOptions = computed(() => {
-  const claim = claims.value.find((item) => item.id === form.claimId)
-  if (!claim) return []
-  const values = new Map<string, number>()
-  for (const line of claim.lines || []) {
-    if (!line.serialNo || Number(line.confirmedAmount || 0) <= 0) continue
-    values.set(line.serialNo, (values.get(line.serialNo) || 0) + Number(line.confirmedAmount || 0))
+interface VinMatchCandidate {
+  serialNo: string
+  claimId: string
+  claimNo: string
+  supplierId: string
+  supplierName: string
+  confirmedAmount: number
+}
+const vinCandidates = computed<VinMatchCandidate[]>(() => {
+  const seen = new Set<string>()
+  const result: VinMatchCandidate[] = []
+  for (const claim of claims.value) {
+    if (!['CONFIRMED', 'PARTIALLY_CONFIRMED'].includes(claim.status)) continue
+    const amountBySerial = new Map<string, number>()
+    for (const line of claim.lines || []) {
+      const serialNo = normalizeVin(line.serialNo)
+      if (!serialNo || Number(line.confirmedAmount || 0) <= 0) continue
+      amountBySerial.set(serialNo, (amountBySerial.get(serialNo) || 0) + Number(line.confirmedAmount || 0))
+    }
+    for (const [serialNo, confirmedAmount] of amountBySerial) {
+      if (seen.has(serialNo)) continue
+      seen.add(serialNo)
+      result.push({
+        serialNo, claimId: claim.id, claimNo: claim.claimNo, supplierId: claim.supplierId,
+        supplierName: claim.supplierName || supplierName(claim.supplierId), confirmedAmount,
+      })
+    }
   }
-  return [...values.entries()].map(([serialNo, amount]) => ({
-    label: `${serialNo}（确认返利 ${money(amount)}）`,
-    value: serialNo,
-  }))
+  return result
+})
+const vinMatchOptions = computed(() => {
+  const keyword = normalizeVin(vinSearchKeyword.value)
+  return vinCandidates.value
+    .filter((item) => !keyword || item.serialNo.includes(keyword))
+    .slice(0, 80)
+    .map((item) => ({
+      label: `${item.serialNo} · ${item.claimNo} · ${item.supplierName} · 确认返利 ${money(item.confirmedAmount)}`,
+      value: item.serialNo,
+    }))
+})
+const filteredRows = computed(() => {
+  const keyword = normalizeVin(filterVin.value)
+  return rows.value.filter((row) =>
+    (!supplierId.value || row.supplierId === supplierId.value)
+    && (!keyword || row.serialNos?.some((serialNo) => normalizeVin(serialNo).includes(keyword))))
+})
+const autoLinkMessage = computed(() => {
+  const claim = claims.value.find((item) => item.id === form.claimId)
+  if (!claim) return ''
+  return `已关联申报单 ${claim.claimNo}，厂家 ${claim.supplierName || supplierName(claim.supplierId)}；`
+    + `自动带入 ${form.serialNos?.length || 0} 个 VIN/SN，请手工填写红字金额后登记。`
 })
 const columns = [
   { title: '类型', key: 'type', width: 100 },
@@ -149,23 +202,45 @@ function supplierName(id: string) { return supplierNames.value[id] || id }
 function claimLabel(id: string) { return claims.value.find((claim) => claim.id === id)?.claimNo || id }
 function formatDate(value?: string) { return value ? dayjs(value).format('YYYY-MM-DD') : '-' }
 function formatTime(value: string) { return value ? value.replace('T', ' ').slice(0, 19) : '-' }
+function normalizeVin(value?: string | null) { return String(value || '').trim().toUpperCase() }
+function claimConfirmedSerials(claim: OemClaim) {
+  return [...new Set((claim.lines || [])
+    .filter((line) => Number(line.confirmedAmount || 0) > 0)
+    .map((line) => normalizeVin(line.serialNo))
+    .filter(Boolean))]
+}
+function autoLinkClaim(claim?: OemClaim) {
+  if (!claim) return
+  form.claimId = claim.id
+  form.supplierId = claim.supplierId
+  form.serialNos = claimConfirmedSerials(claim)
+  const serialSet = new Set(form.serialNos)
+  const sourceInvoices = allInvoices.value.filter((invoice) => invoice.type === 'BLUE'
+    && invoice.supplierId === claim.supplierId
+    && invoice.serialNos?.some((serialNo) => serialSet.has(normalizeVin(serialNo))))
+  const externalNos = [...new Set(sourceInvoices.map((invoice) => invoice.externalInvoiceNo).filter(Boolean))] as string[]
+  const internalNos = [...new Set(sourceInvoices.map((invoice) => invoice.invoiceNo).filter(Boolean))]
+  form.originalInvoiceNo = externalNos.join('、') || internalNos.join('、')
+  form.externalInvoiceNo = externalNos.join('、')
+  message.info(`已按 VIN/SN 自动关联申报单 ${claim.claimNo} 和厂家`)
+}
+function onVinSearch(value: string) { vinSearchKeyword.value = value }
+function onVinSelect(serialNo: string) {
+  const candidate = vinCandidates.value.find((item) => item.serialNo === normalizeVin(serialNo))
+  if (!candidate) return
+  autoLinkClaim(claims.value.find((item) => item.id === candidate.claimId))
+}
 
 function openCreate() {
   Object.keys(form).forEach((key) => delete form[key])
-  Object.assign(form, { taxRate: 0.13, amount: 0, issuedAt: dayjs(), serialNos: [] })
+  Object.assign(form, { taxRate: 0.13, amount: undefined, issuedAt: dayjs(), serialNos: [] })
+  vinSearchKeyword.value = ''
   pdfExtraction.value = undefined
   formOpen.value = true
 }
 
 function onClaimChange(claimId?: string) {
-  const claim = claims.value.find((item) => item.id === claimId)
-  if (!claim) return
-  form.supplierId = claim.supplierId
-  form.amount = Number(claim.confirmedAmount)
-  form.serialNos = [...new Set((claim.lines || [])
-    .filter((line) => Number(line.confirmedAmount || 0) > 0)
-    .map((line) => line.serialNo)
-    .filter(Boolean))]
+  autoLinkClaim(claims.value.find((item) => item.id === claimId))
 }
 
 async function extractPdf(file: File) {
@@ -242,10 +317,11 @@ async function save() {
 async function reload() {
   try {
     const [invoiceRows, claimRows] = await Promise.all([
-      purchaseInvoiceApi.list({ supplierId: supplierId.value }),
+      purchaseInvoiceApi.list(),
       policyApi.claims(),
     ])
-    rows.value = invoiceRows
+    allInvoices.value = invoiceRows
+    rows.value = invoiceRows.filter((invoice) => invoice.type === 'RED')
     claims.value = claimRows
   } catch (error) { message.error((error as Error).message) }
 }

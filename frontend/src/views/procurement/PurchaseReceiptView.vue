@@ -22,7 +22,7 @@
                :pagination="{ pageSize: 20 }" :scroll="{ x: 1600 }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'unitPrice'">{{ money(record.unitPrice) }}</template>
-          <template v-else-if="column.key === 'batteryInfo'">{{ batteryText(record) }}</template>
+          <template v-else-if="column.key === 'batteryEnergy'">{{ record.batteryEnergyKwh == null ? '-' : `${record.batteryEnergyKwh} kWh` }}</template>
           <template v-else-if="column.key === 'certificateApplicationDate'">
             <a-button v-if="record.status === 'POSTED'" type="link" size="small" style="padding:0" @click="openCertificate(record)">
               {{ record.certificateApplicationDate || '登记' }}
@@ -154,15 +154,14 @@ const vehicleColumns = [
   { title: '状态', key: 'status', width: 110, align: 'center' },
 ]
 const batteryColumns = [
-  { title: '订单编号', key: 'orderNo', dataIndex: 'orderNo', width: 150, ellipsis: true },
-  { title: '商品', key: 'series', dataIndex: 'series', width: 180, ellipsis: true },
-  { title: '电池信息', key: 'batteryInfo', width: 320, ellipsis: true },
-  { title: '电池 SN', key: 'serialNos', width: 220 },
-  { title: '申请合格证日期', key: 'certificateApplicationDate', width: 150, align: 'center' },
-  { title: '采购单价', key: 'unitPrice', width: 120, align: 'right' },
-  { title: '收货仓库', key: 'warehouseName', dataIndex: 'warehouseName', width: 140, ellipsis: true },
+  { title: '电池箱制造商', key: 'batteryBoxManufacturer', dataIndex: 'batteryBoxManufacturer', width: 180, ellipsis: true },
+  { title: '电池包制造商', key: 'batteryPackManufacturer', dataIndex: 'batteryPackManufacturer', width: 180, ellipsis: true },
+  { title: '电池能量', key: 'batteryEnergy', width: 120, align: 'right' },
+  { title: '电池 SN', key: 'serialNos', width: 240 },
+  { title: '采购单价', key: 'unitPrice', width: 130, align: 'right' },
+  { title: '收货仓库', key: 'warehouseName', dataIndex: 'warehouseName', width: 150, ellipsis: true },
   { title: 'B-BOX', key: 'bBox', dataIndex: 'bBox', width: 90, align: 'center' },
-  { title: '状态', key: 'status', width: 110, align: 'center' },
+  { title: '状态', key: 'status', width: 120, align: 'center' },
 ]
 const filteredLines = computed(() => {
   const vinKeyword = filterVin.value.trim().toUpperCase()
@@ -188,21 +187,16 @@ function receiptStatusLabel(status: PurchaseReceipt['status']) {
 function receiptStatusColor(status: PurchaseReceipt['status']) {
   return status === 'POSTED' ? 'green' : status === 'RETURNED' ? 'red' : 'orange'
 }
-function batteryText(line: PurchaseReceiptLine) {
-  if (!line.batteryBoxManufacturer && !line.batteryPackManufacturer) return '-'
-  return `箱：${line.batteryBoxManufacturer || '-'} / ${line.batteryBoxModel || '-'}；包：${line.batteryPackManufacturer || '-'} / ${line.batteryEnergyKwh ?? '-'}kWh`
-}
 function exportReceipts() {
   if (!filteredLines.value.length) { message.warning('当前没有可导出的收货入库数据'); return }
   if (props.scope === 'BATTERY') {
     exportCsv<ReceiptLineRow>(`电池收货入库-${exportTimestamp()}`, [
-      { title: '订单编号', value: (row) => row.orderNo },
-      { title: '商品', value: (row) => row.series },
-      { title: '电池信息', value: (row) => batteryText(row) },
+      { title: '电池箱制造商', value: (row) => row.batteryBoxManufacturer },
+      { title: '电池包制造商', value: (row) => row.batteryPackManufacturer },
+      { title: '电池能量', value: (row) => row.batteryEnergyKwh == null ? '-' : `${row.batteryEnergyKwh} kWh` },
       { title: '电池 SN', value: (row) => row.serialNos?.join('、') },
-      { title: '申请合格证日期', value: (row) => row.certificateApplicationDate },
       { title: '采购单价', value: (row) => row.unitPrice },
-      { title: '收货仓库', value: () => '天津容大' },
+      { title: '收货仓库', value: (row) => row.warehouseName || '天津容大' },
       { title: 'B-BOX', value: (row) => row.bBox || '-' },
       { title: '状态', value: (row) => receiptStatusLabel(row.status) },
     ], filteredLines.value)
