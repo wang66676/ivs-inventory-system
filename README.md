@@ -10,6 +10,22 @@
 
 ## 当前进度
 
+### ✅ 金融分期 v1.3.2 Webhook 真实联调与生产冻结准备（2026-12-15 交付，v1.9.41）
+
+| 项 | 内容 |
+|---|---|
+| 金融客户端 | 实现订单同步、融资申请创建/查询/修改/取消、事件轮询、每日校准；统一携带 Key、Timestamp、HMAC-SHA256 签名、Request-Id 和 Idempotency-Key |
+| Webhook 回调 | 固定提供 `POST /callbacks/finance/events`，校验集成 Key、5 分钟时间窗、HMAC-SHA256 签名，按 `event_id` 幂等；重复事件返回 200 且 `duplicate=true` |
+| 完整事件链 | 消费 submitted / approved / rejected / contract.signed / contract.effective / contract.voided / disbursement.confirmed / disbursement.reversed / application.cancelled |
+| 放款核销 | 金融公司直接向经销商放款时，按销售订单生成 `FINANCE_DISBURSEMENT` 收款并核销对应订单应收；重复事件不重复核销，尚未出库无应收时自动补偿核销 |
+| 冲正与撤销 | 放款冲正不自动冲回收款或释放已交车 VIN，进入人工异常任务；未签约、未放款、未出库的融资撤销自动释放锁货，已签约/已放款/已出库转人工 |
+| 管理页面 | 新增“金融分期对接”页面：融资申请、入站事件、异常处置、游标与接口状态；销售订单结算方式新增“金融分期（金融公司放款）” |
+| 配置边界 | 金融接口默认关闭；集成 Key 与签名密钥只从环境变量或本机安全配置注入，不写入仓库、安装包或文档 |
+| 真实联调 | 金融系统 5100 与 IVS 8090 完成 Webhook 真实联调：6 类完整事件链 HTTP 200 送达，放款收款生成、销售应收核销、冲正人工异常任务和应收恢复全部通过；重复事件返回 `duplicate=true`，错误签名 401，过期时间戳 409 |
+| 兼容回归 | IVS 同步订单固定发送 `source_system=ivs`，已确认订单状态发送 `confirmed`；自动化测试增加断言防止兼容行为回退 |
+| 验收 | 后端全量 120/120 测试通过（含 4 项金融签名与完整事件链测试及 v1.3.2 兼容断言），前端 TypeScript 检查和生产构建通过；Webhook v1.3.2 真实联调通过后仍按集成测试基线管理，待测试库重置、业务签字和生产环境确认后冻结 |
+
+
 ### ✅ 返利红字智能匹配与电池收货字段（2026-12-08 交付，v1.9.40）
 
 | 项 | 内容 |

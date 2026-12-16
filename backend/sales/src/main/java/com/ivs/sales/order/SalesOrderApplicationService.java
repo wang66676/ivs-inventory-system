@@ -575,6 +575,38 @@ public class SalesOrderApplicationService {
         publish(order, "SalesOrderClosed", Map.of("orderNo", order.getOrderNo()));
     }
 
+    /** 金融申请撤销且未签约、未放款、未出库时，释放该订单车辆锁定，不取消销售订单本身。 */
+    @Transactional
+    public SalesApi.SalesOrderView releaseLockForFinanceCancellation(UUID orderId, String reason) {
+        SalesOrder order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new NotFoundException("销售订单", orderId));
+        if (order.getStatus() == SalesOrderStatus.DELIVERED || order.getStatus() == SalesOrderStatus.CLOSED
+                || order.getStatus() == SalesOrderStatus.PARTIALLY_DELIVERED) {
+            throw new ConflictException("FINANCE_LOCK_RELEASE_FORBIDDEN", "订单已出库，不能自动释放车辆锁定");
+        }
+        if (order.getStatus() != SalesOrderStatus.CANCELLED) {
+            stockPort.releaseAll(order.getId());
+            order.clearLock();
+            orderRepository.saveAndFlush(order);
+            publish(order, "SalesOrderFinanceLockReleased", Map.of("orderNo", order.getOrderNo(),
+                    "reason", reason == null ? "" : reason));
+        }
+        return toView(order);
+    }
+
+    /** 人工确认放款冲正后，把因结清而关闭的订单恢复为已出库待收款。 */
+    @Transactional
+    public void reopenIfClosed(UUID orderId) {
+        SalesOrder order = orderRepository.findByIdForUpdate(orderId).orElse(null);
+        if (order == null || order.getStatus() != SalesOrderStatus.CLOSED) {
+            return;
+        }
+        order.reopenAfterSettlementReversal();
+        orderRepository.save(order);
+        publish(order, "SalesOrderReopenedAfterFinanceReversal", Map.of("orderNo", order.getOrderNo()));
+    }
+
+
     @Transactional(readOnly = true)
     public List<SalesApi.SalesDeliveryView> listDeliveries() {
         return deliveryRepository.findAllByOrderByDeliveredAtDesc().stream().map(this::toDeliveryView).toList();

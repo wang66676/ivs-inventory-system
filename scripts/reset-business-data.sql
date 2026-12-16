@@ -1,6 +1,11 @@
 -- IVS 全量业务数据清空（保留 admin、角色权限、审批规则、全局参数和 Flyway 历史）
 SET SCHEMA ivs;
 
+-- 金融分期对接（事件与关联）
+DELETE FROM ivs.finance_exception_task;
+DELETE FROM ivs.finance_inbound_event;
+DELETE FROM ivs.finance_integration_cursor;
+DELETE FROM ivs.finance_application_link;
 -- 审批待办、通知与退款（M5）
 DELETE FROM ivs.user_notification_read;
 DELETE FROM ivs.user_notification;

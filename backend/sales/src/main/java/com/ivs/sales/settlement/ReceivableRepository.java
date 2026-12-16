@@ -20,6 +20,13 @@ public interface ReceivableRepository extends JpaRepository<Receivable, UUID> {
 
     List<Receivable> findByOrderId(UUID orderId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Receivable r where r.id = :id")
+    Optional<Receivable> findByIdForUpdate(@Param("id") UUID id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Receivable r where r.orderId = :orderId order by coalesce(r.dueDate, r.createdAt) asc")
+    List<Receivable> findByOrderIdForUpdate(@Param("orderId") UUID orderId);
+
     List<Receivable> findByDeliveryId(UUID deliveryId);
 
     /** 按到期日 FIFO 取未结清应收，用于收款核销。 */

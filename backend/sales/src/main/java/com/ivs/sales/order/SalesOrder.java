@@ -158,6 +158,14 @@ public class SalesOrder {
 
     public void validateInstallment(BigDecimal total) {
         BigDecimal orderTotal = money(total);
+        if (paymentMode == PaymentMode.FINANCE) {
+            if (downPayment.signum() < 0 || downPayment.compareTo(orderTotal) >= 0) {
+                throw new IllegalArgumentException("金融分期首付金额必须大于等于 0 且小于订单总额");
+            }
+            this.installmentCount = 0;
+            this.firstDueDate = null;
+            return;
+        }
         if (paymentMode != PaymentMode.INSTALLMENT) {
             this.downPayment = money(BigDecimal.ZERO);
             this.installmentCount = 0;
@@ -216,6 +224,19 @@ public class SalesOrder {
     public boolean isLocked() {
         return lockedAt != null;
     }
+
+    /** 金融申请撤销且尚未出库时，解除车辆锁定并允许重新安排结算。 */
+    public void clearLock() {
+        this.lockedAt = null;
+    }
+
+    /** 金融放款收款冲正后，已关闭的订单重新回到已出库待收款状态。 */
+    public void reopenAfterSettlementReversal() {
+        if (status == SalesOrderStatus.CLOSED) {
+            this.status = SalesOrderStatus.DELIVERED;
+        }
+    }
+
 
     public void close() {
         if (status == SalesOrderStatus.DELIVERED) {

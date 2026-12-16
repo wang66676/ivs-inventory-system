@@ -14,7 +14,10 @@ final class TestDatabaseCleaner {
         } catch (java.io.IOException ignored) {
             // 测试授权文件清理失败不影响数据库清理。
         }
-        jdbcTemplate.execute("delete from ivs.user_notification_read");
+        jdbcTemplate.execute("delete from ivs.finance_exception_task");
+        jdbcTemplate.execute("delete from ivs.finance_inbound_event");
+        jdbcTemplate.execute("delete from ivs.finance_integration_cursor");
+        jdbcTemplate.execute("delete from ivs.finance_application_link");        jdbcTemplate.execute("delete from ivs.user_notification_read");
         jdbcTemplate.execute("delete from ivs.user_notification");
         jdbcTemplate.execute("delete from ivs.approval_task");
         jdbcTemplate.execute("delete from ivs.payable_invoice_match");

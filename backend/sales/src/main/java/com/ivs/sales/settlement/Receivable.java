@@ -147,6 +147,25 @@ public class Receivable {
         }
         return refund;
     }
+    /** 人工确认金融放款收款冲正后，恢复对应应收余额。 */
+    public void reverseAllocation(BigDecimal amount) {
+        BigDecimal value = money(amount);
+        if (value.signum() <= 0) {
+            return;
+        }
+        if (value.compareTo(receivedAmount) > 0) {
+            throw new IllegalStateException("冲销金额超过已收金额");
+        }
+        this.receivedAmount = money(this.receivedAmount.subtract(value));
+        if (receivedAmount.signum() == 0) {
+            this.status = ReceivableStatus.OPEN;
+        } else if (receivedAmount.compareTo(amount) == 0) {
+            this.status = ReceivableStatus.SETTLED;
+        } else {
+            this.status = ReceivableStatus.PARTIALLY_SETTLED;
+        }
+        this.updatedAt = Instant.now();
+    }
     public BigDecimal outstanding() {
         return money(amount.subtract(receivedAmount));
     }

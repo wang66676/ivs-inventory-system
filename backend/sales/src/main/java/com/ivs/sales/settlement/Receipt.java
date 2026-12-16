@@ -81,6 +81,23 @@ public class Receipt {
         return receipt;
     }
 
+    /** 金融放款冲正经人工确认后，将原金融放款收款单标记为已冲销。 */
+    public void reverse(String reason) {
+        if (status == ReceiptStatus.REVERSED) {
+            return;
+        }
+        if (method != PaymentMethod.FINANCE_DISBURSEMENT) {
+            throw new IllegalStateException("只有金融公司放款收款单可以执行金融冲正");
+        }
+        this.status = ReceiptStatus.REVERSED;
+        String normalized = reason == null ? null : reason.trim();
+        if (normalized != null && !normalized.isEmpty()) {
+            String prefix = this.remark == null || this.remark.isBlank() ? "" : this.remark + "；";
+            String combined = prefix + "冲正：" + normalized;
+            this.remark = combined.substring(0, Math.min(combined.length(), 300));
+        }
+        this.updatedAt = Instant.now();
+    }
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();

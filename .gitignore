@@ -35,6 +35,10 @@ build/
 /文字遮挡问题.png
 
 
+# 金融系统往来原始资料（可能包含测试样例密钥，不进入公开仓库；仅保留 IVS 给金融系统的正式回复）
+docs/finance-integration/*
+!docs/finance-integration/IVS回复_金融系统_v1.3.1_联调与生产冻结反馈.md
+!docs/finance-integration/IVS回复_金融系统_v1.3.2_真实联调确认与生产冻结准备.md
 # 离线注册器私钥（严禁提交）
 packaging/license-registrar/license-private.xml
 *.license-private.xml

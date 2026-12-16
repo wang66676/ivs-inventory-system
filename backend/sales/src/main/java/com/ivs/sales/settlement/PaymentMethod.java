@@ -6,5 +6,6 @@ public enum PaymentMethod {
     CASH,
     ACCEPTANCE_BILL,
     DEPOSIT_OFFSET,
+    FINANCE_DISBURSEMENT,
     OTHER
 }

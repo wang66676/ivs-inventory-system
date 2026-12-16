@@ -24,7 +24,7 @@
           <template v-else-if="column.key === 'customer'">{{ record.order.customerName }}</template>
           <template v-else-if="column.key === 'product'">
             <div>{{ record.line.productName }}</div>
-            <a-tag v-if="record.order.paymentMode === 'INSTALLMENT'" color="purple" style="margin-top:3px">分期 / 以租代售</a-tag>
+            <a-tag v-if="record.order.paymentMode === 'INSTALLMENT'" color="purple" style="margin-top:3px">分期 / 以租代售</a-tag><a-tag v-if="record.order.paymentMode === 'FINANCE'" color="cyan" style="margin-top:3px">金融分期（金融公司放款）</a-tag>
             <a-tag v-if="record.line.belowMinPrice" color="red" style="margin-top:3px">低于限价 {{ record.line.minPrice }}</a-tag>
             <a-tag v-if="record.order.priceApprovalRequired && !record.order.priceApproved" color="red" style="margin-top:3px">需价格审批</a-tag>
           </template>
@@ -86,10 +86,14 @@
             <a-form-item label="结算方式">
               <a-radio-group v-model:value="form.paymentMode">
                 <a-radio-button value="CASH">全款</a-radio-button>
-                <a-radio-button value="INSTALLMENT">分期 / 以租代售</a-radio-button>
+                <a-radio-button value="INSTALLMENT">分期 / 以租代售</a-radio-button><a-radio-button value="FINANCE">金融分期（金融公司放款）</a-radio-button>
               </a-radio-group>
             </a-form-item>
           </a-col>
+          <template v-if="form.paymentMode === 'FINANCE'">
+            <a-col :span="6"><a-form-item label="首付金额"><MoneyInput v-model:value="form.downPayment" :min="0" :precision="2" style="width:100%" /></a-form-item></a-col>
+            <a-col :span="10"><div class="hint">订单保存并确认后，在“金融分期对接”中提交融资申请并跟踪审批、合同、放款与冲正。</div></a-col>
+          </template>
           <template v-if="form.paymentMode === 'INSTALLMENT'">
             <a-col :span="6">
               <a-form-item label="首付金额"><MoneyInput v-model:value="form.downPayment" :min="0" :precision="2" style="width:100%" /></a-form-item>
@@ -577,6 +581,7 @@ async function submit() {
       return
     }
   }
+  if (form.paymentMode === 'FINANCE' && Number(form.downPayment || 0) < 0) { message.warning('首付金额不能为负数'); return }
   if (form.paymentMode === 'INSTALLMENT') {
     if (!form.firstDueDate) { message.warning('请选择首期到期日'); return }
     if (!(Number(form.installmentCount) > 0)) { message.warning('分期期数必须大于 0'); return }
@@ -591,7 +596,7 @@ async function submit() {
     warehouseId: form.warehouseId,
     remark: form.remark,
     paymentMode: form.paymentMode || 'CASH',
-    downPayment: form.paymentMode === 'INSTALLMENT' ? Number(form.downPayment || 0) : 0,
+    downPayment: (form.paymentMode === 'INSTALLMENT' || form.paymentMode === 'FINANCE') ? Number(form.downPayment || 0) : 0,
     installmentCount: form.paymentMode === 'INSTALLMENT' ? Number(form.installmentCount) : 0,
     firstDueDate: form.paymentMode === 'INSTALLMENT' ? form.firstDueDate : null,
     lines: lines.map((line) => ({

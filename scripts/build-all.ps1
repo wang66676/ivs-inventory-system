@@ -2,6 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot' }
+$packageJson = Get-Content -LiteralPath (Join-Path $root 'frontend\package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $env:VITE_APP_VERSION) { $env:VITE_APP_VERSION = [string]$packageJson.version }
+if (-not $env:VITE_GITHUB_OWNER) { $env:VITE_GITHUB_OWNER = 'wang66676' }
+if (-not $env:VITE_GITHUB_REPO) { $env:VITE_GITHUB_REPO = 'ivs-inventory-system' }
 $mvn = Join-Path $root 'tools\apache-maven-3.9.9\bin\mvn.cmd'
 $settings = Join-Path $root 'tools\maven-settings.xml'
 

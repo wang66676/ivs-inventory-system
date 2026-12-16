@@ -33,7 +33,21 @@ management:
         include: health,info,metrics
 
 ivs:
-  version: ${IVS_VERSION:1.9.40}
+  version: ${IVS_VERSION:1.9.41}
+  finance:
+    integration:
+      enabled: ${IVS_FINANCE_INTEGRATION_ENABLED:false}
+      base-url: ${IVS_FINANCE_BASE_URL:}
+      integration-key: ${IVS_FINANCE_INTEGRATION_KEY:}
+      signing-secret: ${IVS_FINANCE_SIGNING_SECRET:}
+      store-code: ${IVS_FINANCE_STORE_CODE:HQ}
+      poll-enabled: ${IVS_FINANCE_POLL_ENABLED:false}
+      poll-interval-ms: ${IVS_FINANCE_POLL_INTERVAL_MS:60000}
+      initial-delay-ms: ${IVS_FINANCE_INITIAL_DELAY_MS:15000}
+      event-limit: ${IVS_FINANCE_EVENT_LIMIT:100}
+      signature-max-skew-ms: ${IVS_FINANCE_SIGNATURE_MAX_SKEW_MS:300000}
+      reconcile-cron: "${IVS_FINANCE_RECONCILE_CRON:0 15 2 * * *}"
+      webhook-enabled: ${IVS_FINANCE_WEBHOOK_ENABLED:true}
   invoice:
     storage-dir: ${IVS_INVOICE_STORAGE_DIR:${IVS_DATA_DIR:./data}/invoice-files}
   cors:
