@@ -33,7 +33,7 @@ management:
         include: health,info,metrics
 
 ivs:
-  version: ${IVS_VERSION:1.9.41}
+  version: ${IVS_VERSION:1.9.42}
   finance:
     integration:
       enabled: ${IVS_FINANCE_INTEGRATION_ENABLED:false}

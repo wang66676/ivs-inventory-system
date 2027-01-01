@@ -296,10 +296,10 @@ class ProcurementInventoryIntegrationTest {
 
         MasterdataApi.SerialView lockedVehicle = createSerial("LZZ1CLWB0NA300002", product.id());
         jdbcTemplate.update("update ivs.product_serial set status = 'LOCKED' where id = ?", lockedVehicle.id());
-        MasterdataApi.CategoryView battery = createCategory("BATTERY", "动力电池", TrackingMode.SERIAL, "BATTERY", "块");
+        MasterdataApi.CategoryView battery = createCategory("BATTERY", "动力电池", TrackingMode.SERIAL, "VEHICLE", "块");
         MasterdataApi.ProductView batteryProduct = createProduct("重卡动力电池", battery.id(), "块", "某厂", "Q3电池", "BAT-1");
         MasterdataApi.SerialView batterySerial = createSerial("BAT300001", batteryProduct.id());
-        jdbcTemplate.update("update ivs.product_serial set status = 'IN_STOCK' where id = ?", batterySerial.id());
+        jdbcTemplate.update("update ivs.product_serial set status = 'IN_STOCK', purchase_price = 300000 where id = ?", batterySerial.id());
 
         InventoryApi.ReconciliationView reconciliation = restTemplate.getForEntity(
                 "/api/ivs/stocks/reconciliation", InventoryApi.ReconciliationView.class).getBody();
@@ -314,6 +314,9 @@ class ProcurementInventoryIntegrationTest {
         assertThat(summary.serialInStock()).isEqualTo(2);
         assertThat(summary.vehicleInStockNotLocked()).isEqualTo(1);
         assertThat(summary.batteryInStock()).isEqualTo(1);
+        assertThat(summary.batteryInventoryAmount()).isEqualByComparingTo("300000.00");
+        assertThat(summary.batteryInventory()).hasSize(1);
+        assertThat(summary.batteryInventory().get(0).quantity()).isEqualTo(1);
         assertThat(summary.vehicleSeriesInventory()).hasSize(1);
         assertThat(summary.vehicleSeriesInventory().get(0).series()).isEqualTo("Q3");
         assertThat(summary.vehicleSeriesInventory().get(0).config()).isEqualTo("标载财富版");
@@ -323,6 +326,7 @@ class ProcurementInventoryIntegrationTest {
         assertThat(summary.byWarehouse()).hasSize(1);
         assertThat(summary.byWarehouse().get(0).warehouseName()).isEqualTo("主仓");
         assertThat(summary.byWarehouse().get(0).itemCount()).isEqualTo(1);
+        assertThat(summary.byWarehouse().get(0).amount()).isEqualByComparingTo("430000.00");
         assertThat(summary.ageBuckets()).hasSize(4);
         assertThat(summary.consistent()).isTrue();
 

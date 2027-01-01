@@ -117,7 +117,7 @@ public class InventoryQueryService {
                   join purchase_origin origin on origin.serial_id = ps.id and origin.rn = 1
                   join ivs.purchase_receipt pr on pr.id = origin.biz_id
                   join ivs.purchase_order po on po.id = pr.order_id
-                 where c.status_template = 'VEHICLE' and ps.status in ('IN_STOCK', 'LOCKED')
+                 where (upper(coalesce(c.code, '')) like 'VEHICLE%' or coalesce(c.name, '') like '%整车%' or c.status_template = 'VEHICLE') and not (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') and ps.status in ('IN_STOCK', 'LOCKED')
                  group by po.id, po.external_order_no, po.order_no, p.id, p.product_no, p.name, c.code,
                           ps.warehouse_id, w.name
                  order by purchase_order_no, p.name, warehouse_name
@@ -197,9 +197,9 @@ public class InventoryQueryService {
 
     private Map<String, Object> inStockInventoryValues() {
         return jdbc.queryForMap("""
-                select coalesce(sum(case when c.status_template = 'VEHICLE'
+                select coalesce(sum(case when (upper(coalesce(c.code, '')) like 'VEHICLE%' or coalesce(c.name, '') like '%整车%' or c.status_template = 'VEHICLE') and not (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY')
                                         then coalesce(ps.purchase_price, 0) else 0 end), 0) as vehicle_amount,
-                       coalesce(sum(case when c.status_template = 'BATTERY'
+                       coalesce(sum(case when (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY')
                                         then coalesce(ps.purchase_price, 0) else 0 end), 0) as battery_amount
                   from ivs.product_serial ps
                   join ivs.product p on p.id = ps.product_id
@@ -217,7 +217,7 @@ public class InventoryQueryService {
                   join ivs.product p on p.id = ps.product_id
                   join ivs.product_category c on c.id = p.category_id
                   left join ivs.warehouse w on w.id = ps.warehouse_id
-                 where c.status_template = 'VEHICLE' and ps.status = 'IN_STOCK'
+                 where (upper(coalesce(c.code, '')) like 'VEHICLE%' or coalesce(c.name, '') like '%整车%' or c.status_template = 'VEHICLE') and not (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') and ps.status = 'IN_STOCK'
                  group by w.name
                  order by warehouse_name
                 """).stream()
@@ -255,7 +255,7 @@ public class InventoryQueryService {
                        limit 1
                   )
                   left join ivs.purchase_order_line pol on pol.id = prl.order_line_id
-                 where c.status_template = 'BATTERY' and ps.status = 'IN_STOCK'
+                 where (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') and ps.status = 'IN_STOCK'
                  group by coalesce(nullif(trim(pol.battery_pack_manufacturer), ''), '未配置'),
                           coalesce(nullif(trim(pol.battery_box_manufacturer), ''), '未配置')
                  order by battery_manufacturer, frame_manufacturer
@@ -268,8 +268,8 @@ public class InventoryQueryService {
     }
     private int[] inStockSerialCounts() {
         Map<String, Object> row = jdbc.queryForMap("""
-                select coalesce(sum(case when c.status_template = 'VEHICLE' then 1 else 0 end), 0) as vehicle_count,
-                       coalesce(sum(case when c.status_template = 'BATTERY' then 1 else 0 end), 0) as battery_count
+                select coalesce(sum(case when (upper(coalesce(c.code, '')) like 'VEHICLE%' or coalesce(c.name, '') like '%整车%' or c.status_template = 'VEHICLE') and not (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') then 1 else 0 end), 0) as vehicle_count,
+                       coalesce(sum(case when (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') then 1 else 0 end), 0) as battery_count
                   from ivs.product_serial ps
                   join ivs.product p on p.id = ps.product_id
                   join ivs.product_category c on c.id = p.category_id
@@ -291,7 +291,7 @@ public class InventoryQueryService {
                 .toList();
     }
 
-    /** 按车系和采购配置下钻在库 VIN/SN，并带出对应采购订单号。 */
+    /** 按车系和采购配置下钻在库整车 VIN，并带出对应采购订单号。 */
     @Transactional(readOnly = true)
     public List<InventoryApi.VehicleSeriesInventoryDetailView> vehicleSeriesInventoryDetails(
             String seriesFilter, String configFilter) {
@@ -333,7 +333,7 @@ public class InventoryQueryService {
                   left join ivs.purchase_order_line pol on pol.id = prl.order_line_id
                   left join ivs.purchase_order po on po.id = pr.order_id
                   left join ivs.warehouse w on w.id = ps.warehouse_id
-                 where c.status_template = 'VEHICLE' and ps.status = 'IN_STOCK'
+                 where (upper(coalesce(c.code, '')) like 'VEHICLE%' or coalesce(c.name, '') like '%整车%' or c.status_template = 'VEHICLE') and not (upper(coalesce(c.code, '')) like 'BATTERY%' or coalesce(c.name, '') like '%电池%' or c.status_template = 'BATTERY') and ps.status = 'IN_STOCK'
                  order by series, config, ps.serial_no
                 """);
         return rows.stream()

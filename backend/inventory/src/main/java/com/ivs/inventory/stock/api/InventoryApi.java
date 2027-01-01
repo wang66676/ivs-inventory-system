@@ -73,7 +73,7 @@ public final class InventoryApi {
     public record VehicleSeriesInventoryView(String series, String config, int quantity) {
     }
 
-    /** 车系配置下钻：展示在库 VIN/SN 及其采购订单来源。 */
+    /** 车系配置下钻：展示在库整车 VIN 及其采购订单来源。 */
     public record VehicleSeriesInventoryDetailView(
             UUID serialId, String serialNo, String series, String config, String status,
             UUID warehouseId, String warehouseName, UUID purchaseOrderId, String purchaseOrderNo
