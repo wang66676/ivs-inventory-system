@@ -38,6 +38,24 @@
           <a-button @click="reload">重新检测授权文件</a-button>
         </a-space>
       </template>
+
+      <template v-else-if="loadError">
+        <a-alert type="warning" show-icon message="暂时无法读取授权状态" :description="loadError"
+                 style="margin-bottom:14px" />
+        <a-descriptions bordered size="small" :column="1">
+          <a-descriptions-item label="联系作者">{{ fallbackContactEmail }}</a-descriptions-item>
+          <a-descriptions-item label="购买 / 延期流程">
+            请把本机软件码、授权用户名和购买期限发送给作者。收到 ivs-license.lic 后，待授权服务恢复，再点击“选择并导入 ivs-license.lic”，导入成功后重启软件生效。
+          </a-descriptions-item>
+        </a-descriptions>
+        <a-alert type="info" show-icon style="margin:14px 0"
+                 message="网页登录版请确认主机端已开机并保持软件在线；电脑版请确认软件已正常启动。网络恢复后点击下方按钮重新检测。" />
+        <a-space wrap>
+          <a-button type="primary" :loading="loading" @click="reload">重新检测授权状态</a-button>
+        </a-space>
+      </template>
+
+      <div v-else class="license-loading">正在读取授权状态…</div>
     </a-spin>
   </div>
 </template>
@@ -48,10 +66,12 @@ import { message } from 'ant-design-vue'
 import { licenseApi } from '../api/license'
 import type { LicenseStatus } from '../types/license'
 
+const fallbackContactEmail = '691288299@qq.com'
 const emit = defineEmits<{ activated: [status: LicenseStatus] }>()
 const loading = ref(false)
 const importing = ref(false)
 const status = ref<LicenseStatus>()
+const loadError = ref('')
 
 const stateLabel = computed(() => {
   if (status.value?.state === 'LICENSED') return '已授权'
@@ -69,11 +89,23 @@ function formatTime(value?: string) {
   return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '-'
 }
 
+function errorText(error: unknown) {
+  const detail = error instanceof Error ? error.message : String(error || '')
+  if (!detail) return '无法连接授权服务，请检查网络或主机端状态后重试。'
+  return `无法连接授权服务：${detail}`
+}
+
 async function reload() {
   loading.value = true
-  try { status.value = await licenseApi.status() }
-  catch (error) { message.error((error as Error).message) }
-  finally { loading.value = false }
+  loadError.value = ''
+  try {
+    status.value = await licenseApi.status()
+  } catch (error) {
+    loadError.value = errorText(error)
+    message.error(loadError.value)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function copyMachineCode() {
@@ -90,6 +122,7 @@ async function importFile(file: File) {
   importing.value = true
   try {
     status.value = await licenseApi.importFile(file)
+    loadError.value = ''
     message.success('授权文件导入成功，请重启软件后生效')
     emit('activated', status.value)
   } catch (error) { message.error((error as Error).message) }
@@ -104,4 +137,5 @@ defineExpose({ reload })
 <style scoped>
 .machine-code { display: inline-block; padding: 3px 7px; border-radius: 6px; background: #f3f6fa; word-break: break-all; }
 .file-name { margin-left: 8px; color: #6b7280; font-size: 12px; }
+.license-loading { padding: 28px 0; color: #6b7280; text-align: center; }
 </style>

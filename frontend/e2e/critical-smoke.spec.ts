@@ -20,6 +20,22 @@ test('登录页可查看试用期与本机安装码', async ({ page }) => {
   await expect(dialog.getByText('导入授权文件', { exact: true })).toBeVisible()
   await expect(dialog).toContainText('691288299@qq.com')
 })
+
+test('授权状态接口不可用时仍显示说明和重试入口', async ({ page }) => {
+  await page.route('**/api/platform/license/status', (route) => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: '授权服务不可用' }),
+  }))
+  await page.goto('/login')
+  await page.getByRole('button', { name: '软件授权 / 购买延期', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('暂时无法读取授权状态')
+  await expect(dialog).toContainText('授权服务不可用')
+  await expect(dialog).toContainText('691288299@qq.com')
+  await expect(dialog.getByRole('button', { name: '重新检测授权状态', exact: true })).toBeVisible()
+})
+
 test.describe.configure({ mode: 'serial' })
 test('登录、付款入口重定向和关键业务页面冒烟', async ({ page }) => {
   test.setTimeout(300000)
